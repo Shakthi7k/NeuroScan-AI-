@@ -1,0 +1,92 @@
+[
+  {
+    "id": "kb-glioma-01",
+    "tumor_class": "glioma",
+    "dataset_reference": "WHO CNS5 / BraTS Multi-Institutional Glioma Cohort",
+    "title": "WHO CNS5 & BraTS Subregion Features of Diffuse Glioma",
+    "source": "WHO Classification of Tumours of the Central Nervous System (5th Ed.) & RSNA-ASNR-MICCAI BraTS",
+    "keywords": ["glioma", "gbm", "glioblastoma", "brats", "ring enhancing", "necrosis", "peritumoral edema", "flair", "intra-axial", "idh", "mgmt"],
+    "content": "Intra-axial parenchymal mass characterized across BraTS MRI sequences by three distinct subregions: (1) enhancing tumor rim on T1+C, (2) non-enhancing/necrotic core hypointense on T1+C, and (3) infiltrative T2/FLAIR peritumoral hyperintensity extending along white-matter tracts. Recommended workup includes multiplanar T1 pre/post-gadolinium, T2/FLAIR, DWI/ADC, DSC perfusion MRI (rCBV elevation), MR spectroscopy (choline/NAA inversion), and molecular profiling for IDH1/2 mutation, 1p/19q codeletion, ATRX, TERT, and MGMT promoter methylation."
+  },
+  {
+    "id": "kb-glioma-02",
+    "tumor_class": "glioma",
+    "dataset_reference": "ACR / TCGA-GBM & TCGA-LGG Radiogenomics",
+    "title": "Glioma Differential Diagnosis & Radiogenomic Phenotypes",
+    "source": "ACR Appropriateness Criteria & TCIA/TCGA Glioma Imaging Archive",
+    "keywords": ["glioma", "abscess", "metastasis", "dwi", "adc", "diffusion", "edema", "corpus callosum", "oligodendroglioma", "t2-flair mismatch"],
+    "content": "Primary differentials for ring-enhancing intra-axial lesions include pyogenic abscess (central restricted diffusion on DWI with low ADC), solitary brain metastasis (sharp gray-white junction margins, absence of T2 infiltration outside enhancement), and tumefactive demyelination (incomplete open-ring enhancement facing cortex). A T2-FLAIR mismatch sign (homogeneous T2 hyperintensity with central FLAIR suppression) strongly suggests IDH-mutant, 1p/19q-non-codeleted astrocytoma, whereas cortical calcification and indistinct margins suggest 1p/19q-codeleted oligodendroglioma."
+  },
+  {
+    "id": "kb-glioma-03",
+    "tumor_class": "glioma",
+    "dataset_reference": "RANO 2.0 Response Assessment Benchmark",
+    "title": "Mass Effect, Midline Shift & Eloquent Cortex Risk",
+    "source": "RANO 2.0 Neuro-Oncology Guidelines",
+    "keywords": ["glioma", "mass effect", "midline shift", "herniation", "ventricle", "eloquent", "biopsy", "resection"],
+    "content": "Quantify effacement of adjacent sulci, lateral ventricular compression, subfalcine/uncal herniation, and proximity to corticospinal tract, Broca/Wernicke language cortex, or corpus callosum ('butterfly glioma' cross-hemispheric spread). Post-contrast 3D T1 volumetric measurement and non-enhancing FLAIR burden establish baseline RANO 2.0 surveillance metrics prior to maximal safe resection or stereotactic biopsy."
+  },
+  {
+    "id": "kb-meningioma-01",
+    "tumor_class": "meningioma",
+    "dataset_reference": "Figshare / Cheng T1-CE & Kaggle 7k MRI Benchmark",
+    "title": "Extra-Axial Meningioma Morphology: Dural Tail & CSF Cleft",
+    "source": "EANO Guidelines on Diagnosis and Management of Meningiomas",
+    "keywords": ["meningioma", "extra-axial", "dural tail", "csf cleft", "convexity", "hyperostosis", "homogeneous", "falx", "tentorium"],
+    "content": "Well-circumscribed extra-axial dural-based mass showing avid, relatively homogeneous contrast enhancement on T1+C MRI. Key extra-axial localization hallmarks include a broad dural base with a tapering dural tail, inward buckling of the gray-white matter interface, and a thin T2-hyperintense cerebrospinal fluid (CSF) cleft or displaced pial vessels separating the lesion from underlying brain parenchyma. Assess adjacent calvarial hyperostosis on CT and dural venous sinus patency with MR venography (MRV)."
+  },
+  {
+    "id": "kb-meningioma-02",
+    "tumor_class": "meningioma",
+    "dataset_reference": "NCCN CNS Cancers & Skull Base Cohort",
+    "title": "Meningioma Differential & Risk Stratification",
+    "source": "NCCN Central Nervous System Cancers Guidelines",
+    "keywords": ["meningioma", "schwannoma", "hemangiopericytoma", "solitary fibrous tumor", "cpa", "radiosurgery", "resection"],
+    "content": "Important differentials for dural-based enhancing masses include solitary fibrous tumor / hemangiopericytoma (narrow dural attachment, flow voids, osteolytic rather than hyperostotic bone change), dural metastasis, and cerebellopontine angle (CPA) vestibular schwannoma (intracanalicular extension into internal auditory canal). Small asymptomatic convexity meningiomas without edema may undergo serial MRI observation; symptomatic or growing lesions warrant neurosurgical or stereotactic radiosurgery review."
+  },
+  {
+    "id": "kb-pituitary-01",
+    "tumor_class": "pituitary",
+    "dataset_reference": "Figshare Sagittal/Coronal Sellar Cohort & Pituitary Society",
+    "title": "Sellar & Parasellar Pituitary Adenoma Evaluation",
+    "source": "Endocrine Society & Pituitary Society Clinical Practice Guidelines",
+    "keywords": ["pituitary", "sella", "turcica", "macroadenoma", "microadenoma", "chiasm", "cavernous sinus", "knosp", "sagittal", "coronal"],
+    "content": "Lesion centered within the sella turcica; macroadenomas (>= 10 mm) characteristically remodel and expand the sellar floor, assume a 'snowman' or figure-of-eight waist at the diaphragma sellae, and extend superiorly to elevate or compress the optic chiasm. Evaluate cavernous sinus invasion via Knosp grading relative to the internal carotid artery intercarotid lines. Dedicated thin-slice (<= 2–3 mm) coronal and sagittal dynamic contrast-enhanced pituitary MRI, formal visual field perimetry, and complete anterior pituitary endocrine panel (prolactin, IGF-1, ACTH/cortisol, TSH/free T4, LH/FSH) are indicated."
+  },
+  {
+    "id": "kb-pituitary-02",
+    "tumor_class": "pituitary",
+    "dataset_reference": "Neuroradiology Sellar Mass Consensus",
+    "title": "Sellar Differential: Craniopharyngioma, Rathke Cleft Cyst & Apoplexy",
+    "source": "ASNR Sellar & Parasellar Imaging Consensus",
+    "keywords": ["pituitary", "rathke", "craniopharyngioma", "calcification", "cystic", "apoplexy", "hemorrhage", "t1 hyperintense"],
+    "content": "Differentials for sellar/suprasellar masses include Rathke cleft cyst (midline non-enhancing cyst with intracystic waxy nodule), craniopharyngioma (lobulated mixed cystic-solid mass with rim calcification on CT), and tuberculum sellae meningioma (normal pituitary gland separable inferiorly, dural tail along planum sphenoidale). Acute severe headache, diplopia, or sudden visual loss with intratumoral hemorrhage or fluid-fluid level indicates urgent evaluation for pituitary apoplexy."
+  },
+  {
+    "id": "kb-notumor-01",
+    "tumor_class": "notumor",
+    "dataset_reference": "Br35H / Kaggle Healthy Brain Reference & ACR-ASNR",
+    "title": "Normal Parenchyma Verification & False-Negative Safeguards",
+    "source": "ACR–ASNR Practice Parameter for Brain MRI Interpretation",
+    "keywords": ["notumor", "normal", "symmetric", "ventricles", "midline", "screening", "false negative", "br35h", "leptomeningeal"],
+    "content": "Submitted slice demonstrates symmetric cerebral hemispheres, preserved gray-white differentiation, normal ventricular caliber without midline shift, and no focal enhancing mass. Because 2D slice models inspect single cross-sections, clinicians must review the entire 3D stack (T1, T1+C, T2, FLAIR, DWI/ADC, SWI) to exclude subtle non-enhancing low-grade gliomas, small cortical/posterior fossa metastases, leptomeningeal enhancement, or microadenomas."
+  },
+  {
+    "id": "kb-general-01",
+    "tumor_class": "general",
+    "dataset_reference": "Multi-Dataset Scanner Normalization & SaMD Governance",
+    "title": "Cross-Dataset Calibration, Artifacts & Grad-CAM Verification",
+    "source": "NeuroScan AI Clinical Governance & FDA SaMD Transparency Principles",
+    "keywords": ["gradcam", "explainability", "artifact", "clahe", "1.5t", "3t", "choroid plexus", "pineal", "calibration", "tta"],
+    "content": "Normal physiologic enhancement (choroid plexus, pineal gland, dural venous sinuses, pituitary stalk, nasal mucosa) and MRI susceptibility or motion artifacts can mimic focal pathology on single slices. Grad-CAM heatmaps must be verified by the reading clinician to confirm peak saliency aligns with genuine intra- or extra-axial lesion morphology rather than skull edges or field inhomogeneity."
+  },
+  {
+    "id": "kb-xray-01",
+    "tumor_class": "general",
+    "dataset_reference": "Custom Modality / Chest X-Ray & Radiograph Adapter",
+    "title": "Cross-Modality Radiological Review Protocol (Custom / X-Ray)",
+    "source": "ACR Appropriateness Criteria & NIH ChestX-ray14 Calibration Notes",
+    "keywords": ["xray", "x-ray", "radiograph", "custom", "chest", "parenchyma", "opacity", "effusion"],
+    "content": "When operating in Custom / X-Ray modality mode, CLAHE percentile windowing normalizes exposure variations across portable and stationary radiographs. Automated Grad-CAM saliency highlights focal opacities, osseous asymmetry, or mass-like contours and must always be correlated with lateral views, prior radiographs, and clinical history."
+  }
+]

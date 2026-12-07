@@ -1,0 +1,6 @@
+{
+  "name": "NeuroScan AI",
+  "description": "Brain MRI tumor classification with Grad-CAM explainability and a verified, doctor-only clinical decision support diagnostic chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
