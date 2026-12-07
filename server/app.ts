@@ -82,6 +82,7 @@ export function createApp(deps: AppDependencies = {}) {
   const db = deps.db ?? createDatabase();
   const ragIndex = deps.ragIndex ?? new ClinicalRagIndex();
   const app = express();
+  app.disable("x-powered-by");
 
   const authRateLimit = createRateLimiter(40, 5 * 60 * 1000, deps.disableRateLimit);
   const inferenceRateLimit = createRateLimiter(60, 5 * 60 * 1000, deps.disableRateLimit);
@@ -96,6 +97,8 @@ export function createApp(deps: AppDependencies = {}) {
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    res.setHeader("X-DNS-Prefetch-Control", "off");
+    res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
 
     const origin = req.headers.origin;
     if (origin && isAllowedCorsOrigin(origin, allowedOrigins)) {

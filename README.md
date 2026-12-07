@@ -46,10 +46,11 @@
    ```
    Open `http://localhost:3000`.
 
-4. **Run automated tests & typechecks**
+4. **Run automated tests, linting & formatting**
    ```bash
    npm test
    npm run lint
+   npm run format:check
    npm run build
    ```
 

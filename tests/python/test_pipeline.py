@@ -82,3 +82,97 @@ def test_fastapi_dynamic_fallback_and_bounded_upload() -> None:
     assert summary["dominant_region"]
     assert len(clahe_b64) > 20 and len(cam_b64) > 20
 
+
+def test_python_auth_tokens_and_license_validation() -> None:
+    try:
+        from backend.app.auth import (
+            create_access_token,
+            decode_access_token,
+            is_valid_medical_license,
+        )
+    except ImportError:
+        return
+
+    assert is_valid_medical_license("MD-48291") is True
+    assert is_valid_medical_license("invalid") is False
+
+    token = create_access_token({"sub": "u-1", "email": "doc@hospital.org", "role": "doctor"})
+    decoded = decode_access_token(token)
+    assert decoded["role"] == "doctor"
+    assert decoded["sub"] == "u-1"
+
+
+def test_fastapi_rbac_and_scan_endpoints() -> None:
+    try:
+        import io
+        from fastapi.testclient import TestClient
+        from PIL import Image
+        from backend.app.main import APP_STATE, app
+    except ImportError:
+        return
+
+    APP_STATE["users"].clear()
+    APP_STATE["scans"].clear()
+
+    with TestClient(app) as client:
+        health = client.get("/api/health")
+        assert health.status_code == 200
+        assert health.headers.get("x-content-type-options") == "nosniff"
+        assert health.headers.get("x-dns-prefetch-control") == "off"
+
+        std_res = client.post(
+            "/api/auth/register",
+            json={
+                "email": "std@hospital.org",
+                "password": "Password123!",
+                "full_name": "Standard Reviewer",
+                "requested_role": "standard",
+            },
+        )
+        assert std_res.status_code == 201
+        std_token = std_res.json()["access_token"]
+
+        doc_res = client.post(
+            "/api/auth/register",
+            json={
+                "email": "doc@hospital.org",
+                "password": "Password123!",
+                "full_name": "Dr. House",
+                "requested_role": "doctor",
+                "medical_license": "MD-77123",
+            },
+        )
+        assert doc_res.status_code == 201
+        doc_token = doc_res.json()["access_token"]
+
+        spoofed = client.post(
+            "/api/scans/analyze",
+            files={"scan": ("bad.jpg", b"not-an-image", "image/jpeg")},
+        )
+        assert spoofed.status_code == 400
+
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 64), (105, 105, 105)).save(buf, format="PNG")
+        scan_res = client.post(
+            "/api/scans/analyze",
+            files={"scan": ("slice.png", buf.getvalue(), "image/png")},
+        )
+        assert scan_res.status_code == 200
+        scan_id = scan_res.json()["id"]
+
+        std_chat = client.post(
+            "/api/chat/diagnose",
+            headers={"Authorization": f"Bearer {std_token}"},
+            json={"scan_id": scan_id, "message": "Summarize"},
+        )
+        assert std_chat.status_code == 403
+
+        doc_chat = client.post(
+            "/api/chat/diagnose",
+            headers={"Authorization": f"Bearer {doc_token}"},
+            json={"scan_id": scan_id, "message": "Summarize"},
+        )
+        assert doc_chat.status_code == 200
+        assert doc_chat.json()["scan_id"] == scan_id
+
+

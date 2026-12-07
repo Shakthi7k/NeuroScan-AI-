@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, createApiClient } from "./api/client";
 import { TopBar } from "./components/TopBar";
 import { LandingSection } from "./components/LandingSection";
@@ -26,10 +26,33 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  // Tokens are stored strictly in React memory (never localStorage or sessionStorage).
+  // Tokens are stored strictly in React component memory (never localStorage or sessionStorage).
   const [user, setUser] = useState<AuthUser | null>(null);
-  const accessTokenRef = useRef<string | null>(null);
-  const refreshTokenRef = useRef<string | null>(null);
+  const [sessionApi] = useState(() => {
+    let accessToken: string | null = null;
+    let refreshToken: string | null = null;
+    const client = createApiClient({
+      getAccessToken: () => accessToken,
+      getRefreshToken: () => refreshToken,
+      onTokensRefreshed: (tokens) => {
+        accessToken = tokens.accessToken;
+        refreshToken = tokens.refreshToken;
+      },
+      onSessionExpired: () => {
+        accessToken = null;
+        refreshToken = null;
+        setUser(null);
+      },
+    });
+    return {
+      client,
+      setTokens: (nextAccess: string | null, nextRefresh: string | null) => {
+        accessToken = nextAccess;
+        refreshToken = nextRefresh;
+      },
+      getRefreshToken: () => refreshToken,
+    };
+  });
 
   const [activeScan, setActiveScan] = useState<ScanAnalysis | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -40,32 +63,13 @@ export default function App() {
     else root.classList.remove("dark");
   }, [darkMode]);
 
-  const api = useMemo(
-    () =>
-      createApiClient({
-        getAccessToken: () => accessTokenRef.current,
-        getRefreshToken: () => refreshTokenRef.current,
-        onTokensRefreshed: (tokens) => {
-          accessTokenRef.current = tokens.accessToken;
-          refreshTokenRef.current = tokens.refreshToken;
-        },
-        onSessionExpired: () => {
-          accessTokenRef.current = null;
-          refreshTokenRef.current = null;
-          setUser(null);
-        },
-      }),
-    []
-  );
-
   const handleLogin = useCallback(
     async (email: string, password: string) => {
-      const session = await api.login({ email, password });
-      accessTokenRef.current = session.accessToken;
-      refreshTokenRef.current = session.refreshToken;
+      const session = await sessionApi.client.login({ email, password });
+      sessionApi.setTokens(session.accessToken, session.refreshToken);
       setUser(session.user);
     },
-    [api]
+    [sessionApi]
   );
 
   const handleRegister = useCallback(
@@ -77,44 +81,41 @@ export default function App() {
       medicalLicense?: string;
       specialty?: string;
     }) => {
-      const session = await api.register(payload);
-      accessTokenRef.current = session.accessToken;
-      refreshTokenRef.current = session.refreshToken;
+      const session = await sessionApi.client.register(payload);
+      sessionApi.setTokens(session.accessToken, session.refreshToken);
       setUser(session.user);
     },
-    [api]
+    [sessionApi]
   );
 
   const handleDemoSession = useCallback(
     async (role: "doctor" | "standard") => {
-      const session = await api.demoSession(role);
-      accessTokenRef.current = session.accessToken;
-      refreshTokenRef.current = session.refreshToken;
+      const session = await sessionApi.client.demoSession(role);
+      sessionApi.setTokens(session.accessToken, session.refreshToken);
       setUser(session.user);
     },
-    [api]
+    [sessionApi]
   );
 
   const handleLogout = useCallback(async () => {
-    const rt = refreshTokenRef.current;
-    accessTokenRef.current = null;
-    refreshTokenRef.current = null;
+    const rt = sessionApi.getRefreshToken();
+    sessionApi.setTokens(null, null);
     setUser(null);
     if (rt) {
-      await api.logout(rt).catch(() => undefined);
+      await sessionApi.client.logout(rt).catch(() => undefined);
     }
-  }, [api]);
+  }, [sessionApi]);
 
   const handleAnalyzeFile = useCallback(
     async (file: File, modality: ScanModality, notes: string, sequenceHint: ScanSequenceHint) => {
-      const result = await api.analyzeScan(file, modality, notes, sequenceHint);
+      const result = await sessionApi.client.analyzeScan(file, modality, notes, sequenceHint);
       if (!result || !result.probabilities || !result.gradcamSummary) {
         throw new Error("Received incomplete scan analysis payload from server.");
       }
       setActiveScan(result);
       setChatMessages([]);
     },
-    [api]
+    [sessionApi]
   );
 
   const handleSendChat = useCallback(
@@ -128,7 +129,11 @@ export default function App() {
       setChatMessages((prev) => [...prev, userMsg]);
 
       try {
-        const res = await api.diagnoseChat({ scanId, message, clinicalNotes: notes });
+        const res = await sessionApi.client.diagnoseChat({
+          scanId,
+          message,
+          clinicalNotes: notes,
+        });
         const assistantMsg: ChatMessage = {
           id: res.messageId,
           role: "assistant",
@@ -142,13 +147,13 @@ export default function App() {
         throw err;
       }
     },
-    [api]
+    [sessionApi]
   );
 
   const handleTestRbacProbe = useCallback(
     async (scanId: string): Promise<string> => {
       try {
-        await api.diagnoseChat({
+        await sessionApi.client.diagnoseChat({
           scanId,
           message: "Unauthorized RBAC verification probe",
         });
@@ -160,17 +165,17 @@ export default function App() {
         return "Request blocked.";
       }
     },
-    [api]
+    [sessionApi]
   );
 
   const handleLoadScan = useCallback(
     async (scanId: string) => {
-      const detail = await api.getScanDetail(scanId);
+      const detail = await sessionApi.client.getScanDetail(scanId);
       setActiveScan(detail.scan);
       setChatMessages(detail.messages);
       setActiveSection("workbench");
     },
-    [api]
+    [sessionApi]
   );
 
   return (
@@ -218,8 +223,8 @@ export default function App() {
             user={user}
             onOpenAuth={() => setAuthModalOpen(true)}
             onLoadScan={handleLoadScan}
-            fetchScans={async () => (await api.listScans()).scans}
-            fetchAuditLogs={async () => (await api.listAuditLogs()).logs}
+            fetchScans={async () => (await sessionApi.client.listScans()).scans}
+            fetchAuditLogs={async () => (await sessionApi.client.listAuditLogs()).logs}
           />
         )}
 
@@ -233,7 +238,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
-              className="hover:text-[#0B1526] dark:hover:text-white transition-colors underline-offset-4 hover:underline"
+              className="hover:text-[#0B1526] dark:hover:text-white transition-colors underline-offset-4 hover:underline rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
             >
               {darkMode ? "Switch to Light Clinical Mode" : "Switch to Dark Reading Room"}
             </button>
@@ -241,7 +246,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveSection("architecture")}
-              className="hover:text-[#0B1526] dark:hover:text-white transition-colors underline-offset-4 hover:underline"
+              className="hover:text-[#0B1526] dark:hover:text-white transition-colors underline-offset-4 hover:underline rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
             >
               Pipeline Architecture
             </button>

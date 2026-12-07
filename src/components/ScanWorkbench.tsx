@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Upload,
   Lock,
@@ -71,6 +71,52 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
   const [chatSending, setChatSending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [rbacProbeResult, setRbacProbeResult] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const brainMriTabRef = useRef<HTMLButtonElement>(null);
+  const customScanTabRef = useRef<HTMLButtonElement>(null);
+  const layerTabRefs = useRef<Record<"original" | "clahe" | "gradcam", HTMLButtonElement | null>>({
+    original: null,
+    clahe: null,
+    gradcam: null,
+  });
+
+  const handleModalityTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      const nextModality: ScanModality =
+        e.key === "Home"
+          ? "brain_mri"
+          : e.key === "End"
+            ? "custom_scan"
+            : modality === "brain_mri"
+              ? "custom_scan"
+              : "brain_mri";
+      setModality(nextModality);
+      (nextModality === "brain_mri" ? brainMriTabRef.current : customScanTabRef.current)?.focus();
+    }
+  };
+
+  const handleLayerTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (!activeScan) return;
+    const order = ["original", "clahe", "gradcam"] as const;
+    const idx = order.indexOf(viewMode);
+    let nextLayer: (typeof order)[number] | null = null;
+    if (e.key === "ArrowRight") {
+      nextLayer = order[(idx + 1) % order.length];
+    } else if (e.key === "ArrowLeft") {
+      nextLayer = order[(idx - 1 + order.length) % order.length];
+    } else if (e.key === "Home") {
+      nextLayer = order[0];
+    } else if (e.key === "End") {
+      nextLayer = order[order.length - 1];
+    }
+    if (nextLayer) {
+      e.preventDefault();
+      setViewMode(nextLayer);
+      layerTabRefs.current[nextLayer]?.focus();
+    }
+  };
 
   const isDoctor = user?.role === "doctor";
 
@@ -176,7 +222,7 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
             type="button"
             onClick={onToggleDarkMode}
             aria-pressed={darkMode}
-            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#293548] bg-white dark:bg-[#0D1420] text-xs font-medium text-[#0B1526] dark:text-[#F1F5FA] hover:bg-[#EEF2F7] dark:hover:bg-[#131D2D] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#293548] bg-white dark:bg-[#0D1420] text-xs font-medium text-[#0B1526] dark:text-[#F1F5FA] hover:bg-[#EEF2F7] dark:hover:bg-[#131D2D] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
           >
             {darkMode ? (
               <>
@@ -213,20 +259,17 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
               <div
                 role="tablist"
                 aria-label="Scan modality"
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-                    e.preventDefault();
-                    setModality((prev) => (prev === "brain_mri" ? "custom_scan" : "brain_mri"));
-                  }
-                }}
                 className="grid grid-cols-2 gap-1 p-1 bg-[#EEF2F7] dark:bg-[#131D2D] rounded-lg"
               >
                 <button
+                  ref={brainMriTabRef}
                   type="button"
                   role="tab"
+                  tabIndex={modality === "brain_mri" ? 0 : -1}
                   aria-selected={modality === "brain_mri"}
+                  onKeyDown={handleModalityTabKeyDown}
                   onClick={() => setModality("brain_mri")}
-                  className={`min-h-[38px] text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  className={`min-h-[38px] text-xs font-medium rounded-md transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                     modality === "brain_mri"
                       ? "bg-white dark:bg-[#0D1420] text-[#0B1526] dark:text-white shadow-xs"
                       : "text-[#42546B] dark:text-[#9EB0C7]"
@@ -235,11 +278,14 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
                   Brain MRI
                 </button>
                 <button
+                  ref={customScanTabRef}
                   type="button"
                   role="tab"
+                  tabIndex={modality === "custom_scan" ? 0 : -1}
                   aria-selected={modality === "custom_scan"}
+                  onKeyDown={handleModalityTabKeyDown}
                   onClick={() => setModality("custom_scan")}
-                  className={`min-h-[38px] text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  className={`min-h-[38px] text-xs font-medium rounded-md transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                     modality === "custom_scan"
                       ? "bg-white dark:bg-[#0D1420] text-[#0B1526] dark:text-white shadow-xs"
                       : "text-[#42546B] dark:text-[#9EB0C7]"
@@ -279,14 +325,16 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
               >
                 Upload Scan Image (PNG, JPEG, WebP · max 10 MB)
               </label>
-              <label
-                htmlFor="scan-upload-input"
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
                   handleFilePicked(e.dataTransfer.files?.[0]);
                 }}
-                className="flex flex-col items-center justify-center gap-2 p-5 rounded-lg border border-dashed border-[#CBD5E1] dark:border-[#293548] bg-[#F6F8FB] dark:bg-[#070B12] hover:border-[#0284C7] dark:hover:border-[#38BDF8] cursor-pointer text-center transition-colors"
+                aria-label="Drop scan slice or click to browse file"
+                className="w-full flex flex-col items-center justify-center gap-2 p-5 rounded-lg border border-dashed border-[#CBD5E1] dark:border-[#293548] bg-[#F6F8FB] dark:bg-[#070B12] hover:border-[#0284C7] dark:hover:border-[#38BDF8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7] cursor-pointer text-center transition-colors"
               >
                 <Upload className="w-5 h-5 text-[#0284C7] dark:text-[#38BDF8]" aria-hidden="true" />
                 <span className="text-xs font-medium text-[#0B1526] dark:text-[#F1F5FA] truncate max-w-full">
@@ -295,14 +343,15 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
                 <span className="text-[11px] text-[#52647A] dark:text-[#899CB5]">
                   EXIF metadata stripped automatically on upload
                 </span>
-                <input
-                  id="scan-upload-input"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => handleFilePicked(e.target.files?.[0])}
-                  className="sr-only"
-                />
-              </label>
+              </button>
+              <input
+                ref={fileInputRef}
+                id="scan-upload-input"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => handleFilePicked(e.target.files?.[0])}
+                className="sr-only"
+              />
             </div>
 
             {/* Clinical Notes */}
@@ -366,18 +415,6 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
             <div
               role="tablist"
               aria-label="Scan visualization layer"
-              onKeyDown={(e) => {
-                if (!activeScan) return;
-                const order = ["original", "clahe", "gradcam"] as const;
-                const idx = order.indexOf(viewMode);
-                if (e.key === "ArrowRight") {
-                  e.preventDefault();
-                  setViewMode(order[(idx + 1) % order.length]);
-                } else if (e.key === "ArrowLeft") {
-                  e.preventDefault();
-                  setViewMode(order[(idx - 1 + order.length) % order.length]);
-                }
-              }}
               className="flex items-center gap-1 p-1 bg-[#EEF2F7] dark:bg-[#131D2D] rounded-lg"
             >
               {(
@@ -389,12 +426,22 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
               ).map((tab) => (
                 <button
                   key={tab.id}
+                  ref={(el) => {
+                    layerTabRefs.current[tab.id] = el;
+                  }}
                   type="button"
                   role="tab"
+                  tabIndex={
+                    (!activeScan && tab.id === "original") || (activeScan && viewMode === tab.id)
+                      ? 0
+                      : -1
+                  }
                   aria-selected={viewMode === tab.id}
+                  aria-controls="radiological-viewport-stage"
                   disabled={!activeScan && tab.id !== "original"}
+                  onKeyDown={handleLayerTabKeyDown}
                   onClick={() => setViewMode(tab.id)}
-                  className={`min-h-[36px] px-3 text-xs font-medium rounded-md transition-colors whitespace-nowrap disabled:opacity-40 ${
+                  className={`min-h-[36px] px-3 text-xs font-medium rounded-md transition-colors whitespace-nowrap disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                     viewMode === tab.id
                       ? "bg-white dark:bg-[#0D1420] text-[#0B1526] dark:text-white shadow-xs"
                       : "text-[#42546B] dark:text-[#9EB0C7] hover:text-[#0B1526] dark:hover:text-white"
@@ -407,7 +454,10 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
           </div>
 
           {/* Scan Image Stage */}
-          <div
+          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+          <section
+            id="radiological-viewport-stage"
+            aria-label="Radiological scan inspection viewport"
             onMouseMove={handleMouseMoveViewport}
             onMouseLeave={() => setCoords(null)}
             className="relative aspect-square w-full max-h-[420px] mx-auto rounded-lg overflow-hidden bg-[#04070D] border border-[#1C2738] cursor-crosshair flex items-center justify-center"
@@ -488,7 +538,7 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
                 </p>
               </div>
             )}
-          </div>
+          </section>
 
           {/* Opacity Slider & Colorbar when Grad-CAM is active */}
           {activeScan && viewMode === "gradcam" && (
@@ -651,7 +701,7 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-medium transition-colors"
+                  className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
                 >
                   {user ? "Switch to Verified Doctor Account" : "Sign In / Register as Doctor"}
                 </button>
@@ -660,7 +710,7 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleProbe403()}
-                    className="min-h-[40px] px-4 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#293548] text-xs font-medium text-[#0B1526] dark:text-[#F1F5FA] hover:bg-[#EEF2F7] dark:hover:bg-[#131D2D] transition-colors"
+                    className="min-h-[40px] px-4 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#293548] text-xs font-medium text-[#0B1526] dark:text-[#F1F5FA] hover:bg-[#EEF2F7] dark:hover:bg-[#131D2D] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
                   >
                     Test Server 403 RBAC Enforcement
                   </button>
@@ -668,12 +718,9 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
               </div>
 
               {rbacProbeResult && (
-                <div
-                  role="status"
-                  className="w-full p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-left text-[11px] font-mono text-rose-900 dark:text-rose-200"
-                >
+                <output className="block w-full p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-left text-[11px] font-mono text-rose-900 dark:text-rose-200">
                   {rbacProbeResult}
-                </div>
+                </output>
               )}
             </div>
           ) : (
@@ -708,7 +755,7 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
                             type="button"
                             disabled={chatSending}
                             onClick={() => void handleQuickPrompt(prompt)}
-                            className="w-full text-left px-3 py-2 rounded-lg border border-[#DCE4EE] dark:border-[#1C2738] bg-[#F6F8FB] dark:bg-[#070B12] hover:bg-[#EEF2F7] dark:hover:bg-[#131D2D] text-xs text-[#0B1526] dark:text-[#F1F5FA] transition-colors"
+                            className="w-full text-left px-3 py-2 rounded-lg border border-[#DCE4EE] dark:border-[#1C2738] bg-[#F6F8FB] dark:bg-[#070B12] hover:bg-[#EEF2F7] dark:hover:bg-[#131D2D] text-xs text-[#0B1526] dark:text-[#F1F5FA] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
                           >
                             {prompt}
                           </button>
@@ -779,7 +826,7 @@ export const ScanWorkbench: React.FC<ScanWorkbenchProps> = ({
                   type="submit"
                   disabled={!activeScan || chatSending || !chatInput.trim()}
                   aria-label="Send diagnostic question"
-                  className="min-h-[42px] px-3.5 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white inline-flex items-center justify-center transition-colors disabled:opacity-50"
+                  className="min-h-[42px] px-3.5 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white inline-flex items-center justify-center transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
                 >
                   <Send className="w-4 h-4" aria-hidden="true" />
                 </button>

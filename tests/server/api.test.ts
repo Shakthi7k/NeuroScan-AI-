@@ -286,8 +286,11 @@ describe("NeuroScan AI Backend API & RBAC", () => {
       .get("/api/health")
       .set("Origin", "https://neuroscan-preview.run.app");
     expect(trustedRes.status).toBe(200);
+    expect(trustedRes.headers["x-powered-by"]).toBeUndefined();
     expect(trustedRes.headers["x-content-type-options"]).toBe("nosniff");
     expect(trustedRes.headers["referrer-policy"]).toBe("no-referrer");
+    expect(trustedRes.headers["x-dns-prefetch-control"]).toBe("off");
+    expect(trustedRes.headers["x-permitted-cross-domain-policies"]).toBe("none");
     expect(trustedRes.headers["x-frame-options"]).toBeUndefined();
     expect(trustedRes.headers["access-control-allow-origin"]).toBe("https://neuroscan-preview.run.app");
 
@@ -356,6 +359,106 @@ describe("NeuroScan AI Backend API & RBAC", () => {
       .get(`/api/scans/${"x".repeat(65)}`)
       .set("Authorization", `Bearer ${docRes.body.accessToken}`);
     expect(invalidIdRes.status).toBe(400);
+  });
+
+  it("rotates refresh tokens, revokes on logout, enforces duplicate email & clinician verification gates, and expands RAG synonyms", async () => {
+    const { ClinicalRagIndex } = await import("../../server/rag.ts");
+    const db = createDatabase(":memory:");
+    const { app } = createApp({ db, skipRemoteVision: true });
+
+    // 1. Missing license rejected for doctor role (400)
+    const missingLicRes = await request(app).post("/api/auth/register").send({
+      email: "nolic@hospital.org",
+      password: "Password123!",
+      fullName: "No License",
+      requestedRole: "doctor",
+      medicalLicense: "bad",
+    });
+    expect(missingLicRes.status).toBe(400);
+
+    // 2. Institutional verification code gate when configured
+    const prevCode = process.env.CLINICIAN_VERIFICATION_CODE;
+    process.env.CLINICIAN_VERIFICATION_CODE = "INST-2026-MED";
+    try {
+      const badCodeRes = await request(app).post("/api/auth/register").send({
+        email: "gated.doc@hospital.org",
+        password: "Password123!",
+        fullName: "Dr. Gate Check",
+        requestedRole: "doctor",
+        medicalLicense: "MD-55401",
+        verificationCode: "WRONG",
+      });
+      expect(badCodeRes.status).toBe(403);
+
+      const okCodeRes = await request(app).post("/api/auth/register").send({
+        email: "gated.doc@hospital.org",
+        password: "Password123!",
+        fullName: "Dr. Gate Check",
+        requestedRole: "doctor",
+        medicalLicense: "MD-55401",
+        verificationCode: "INST-2026-MED",
+      });
+      expect(okCodeRes.status).toBe(201);
+
+      // 3. Duplicate email returns 409 Conflict
+      const dupRes = await request(app).post("/api/auth/register").send({
+        email: "gated.doc@hospital.org",
+        password: "Password123!",
+        fullName: "Dr. Gate Duplicate",
+        requestedRole: "standard",
+      });
+      expect(dupRes.status).toBe(409);
+
+      // 4. Refresh token rotation invalidates old refresh token
+      const initialRefresh = okCodeRes.body.refreshToken as string;
+      const rotatedRes = await request(app)
+        .post("/api/auth/refresh")
+        .send({ refreshToken: initialRefresh });
+      expect(rotatedRes.status).toBe(200);
+      expect(rotatedRes.body.accessToken).toBeTruthy();
+      expect(rotatedRes.body.refreshToken).toBeTruthy();
+      expect(rotatedRes.body.refreshToken).not.toBe(initialRefresh);
+
+      const reuseOldRes = await request(app)
+        .post("/api/auth/refresh")
+        .send({ refreshToken: initialRefresh });
+      expect(reuseOldRes.status).toBe(401);
+
+      // 5. Access token cannot be passed as refresh token
+      const accessAsRefresh = await request(app)
+        .post("/api/auth/refresh")
+        .send({ refreshToken: rotatedRes.body.accessToken });
+      expect(accessAsRefresh.status).toBe(401);
+
+      // 6. Logout revokes active refresh token
+      const logoutRes = await request(app)
+        .post("/api/auth/logout")
+        .send({ refreshToken: rotatedRes.body.refreshToken });
+      expect(logoutRes.status).toBe(200);
+
+      const postLogoutRefresh = await request(app)
+        .post("/api/auth/refresh")
+        .send({ refreshToken: rotatedRes.body.refreshToken });
+      expect(postLogoutRefresh.status).toBe(401);
+    } finally {
+      if (prevCode === undefined) delete process.env.CLINICIAN_VERIFICATION_CODE;
+      else process.env.CLINICIAN_VERIFICATION_CODE = prevCode;
+    }
+
+    // 7. RAG synonym expansion retrieves class-appropriate clinical references
+    const rag = new ClinicalRagIndex();
+    expect(rag.retrieve("glioma", "intra-axial", "gbm necrosis idh", 2)[0].tumor_class).toBe(
+      "glioma"
+    );
+    expect(rag.retrieve("pituitary", "midline", "sella chiasm", 2)[0].tumor_class).toBe(
+      "pituitary"
+    );
+    expect(rag.retrieve("meningioma", "convexity", "dural tail cleft", 2)[0].tumor_class).toBe(
+      "meningioma"
+    );
+    expect(rag.retrieve("notumor", "symmetric", "normal ventricles", 2)[0].tumor_class).toBe(
+      "notumor"
+    );
   });
 });
 

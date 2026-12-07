@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Lock, RefreshCw, ArrowUpRight, ShieldAlert, Search } from "lucide-react";
 import type { AuditLogEntry, AuthUser, ScanSummaryItem, TumorClass } from "../types";
 
@@ -31,8 +31,9 @@ export const CaseHistoryView: React.FC<CaseHistoryViewProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [classFilter, setClassFilter] = useState<"all" | TumorClass>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const filterTabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (!user || user.role !== "doctor") return;
     setLoading(true);
     setError(null);
@@ -45,11 +46,46 @@ export const CaseHistoryView: React.FC<CaseHistoryViewProps> = ({
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, fetchScans, fetchAuditLogs]);
 
   useEffect(() => {
-    void loadData();
-  }, [user]);
+    if (!user || user.role !== "doctor") return;
+    let cancelled = false;
+    void Promise.all([fetchScans(), fetchAuditLogs()])
+      .then(([scanRows, logRows]) => {
+        if (cancelled) return;
+        setScans(scanRows);
+        setLogs(logRows);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load clinical audit records.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, fetchScans, fetchAuditLogs]);
+
+  const handleFilterTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const idx = FILTER_CLASSES.findIndex((fc) => fc.id === classFilter);
+    let nextIdx: number | null = null;
+    if (e.key === "ArrowRight") {
+      nextIdx = (idx + 1) % FILTER_CLASSES.length;
+    } else if (e.key === "ArrowLeft") {
+      nextIdx = (idx - 1 + FILTER_CLASSES.length) % FILTER_CLASSES.length;
+    } else if (e.key === "Home") {
+      nextIdx = 0;
+    } else if (e.key === "End") {
+      nextIdx = FILTER_CLASSES.length - 1;
+    }
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const nextFilter = FILTER_CLASSES[nextIdx].id;
+      setClassFilter(nextFilter);
+      filterTabRefs.current[nextFilter]?.focus();
+    }
+  };
 
   const filteredScans = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -81,7 +117,7 @@ export const CaseHistoryView: React.FC<CaseHistoryViewProps> = ({
           <button
             type="button"
             onClick={onOpenAuth}
-            className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-sm font-medium transition-colors"
+            className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
           >
             Sign In as Verified Clinician
           </button>
@@ -105,7 +141,7 @@ export const CaseHistoryView: React.FC<CaseHistoryViewProps> = ({
           type="button"
           onClick={() => void loadData()}
           disabled={loading}
-          className="min-h-[40px] px-4 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#293548] bg-white dark:bg-[#0D1420] text-xs font-medium text-[#0B1526] dark:text-[#F1F5FA] hover:bg-[#EEF2F7] dark:hover:bg-[#131D2D] inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+          className="min-h-[40px] px-4 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#293548] bg-white dark:bg-[#0D1420] text-xs font-medium text-[#0B1526] dark:text-[#F1F5FA] hover:bg-[#EEF2F7] dark:hover:bg-[#131D2D] inline-flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
           <span>Refresh Records</span>
@@ -144,15 +180,25 @@ export const CaseHistoryView: React.FC<CaseHistoryViewProps> = ({
             </div>
 
             {/* Class Filter Segmented Control */}
-            <div role="tablist" aria-label="Filter cases by class" className="flex items-center gap-1 p-1 bg-[#EEF2F7] dark:bg-[#131D2D] rounded-lg overflow-x-auto">
+            <div
+              role="tablist"
+              aria-label="Filter cases by class"
+              className="flex items-center gap-1 p-1 bg-[#EEF2F7] dark:bg-[#131D2D] rounded-lg overflow-x-auto"
+            >
               {FILTER_CLASSES.map((fc) => (
                 <button
                   key={fc.id}
+                  ref={(el) => {
+                    filterTabRefs.current[fc.id] = el;
+                  }}
                   type="button"
                   role="tab"
+                  tabIndex={classFilter === fc.id ? 0 : -1}
                   aria-selected={classFilter === fc.id}
+                  aria-controls="analyzed-scans-table"
+                  onKeyDown={handleFilterTabKeyDown}
                   onClick={() => setClassFilter(fc.id)}
-                  className={`min-h-[30px] px-2.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
+                  className={`min-h-[30px] px-2.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                     classFilter === fc.id
                       ? "bg-white dark:bg-[#0D1420] text-[#0B1526] dark:text-white shadow-xs"
                       : "text-[#42546B] dark:text-[#9EB0C7] hover:text-[#0B1526] dark:hover:text-white"
@@ -172,16 +218,19 @@ export const CaseHistoryView: React.FC<CaseHistoryViewProps> = ({
               : "No analyzed scans match the active class filter or search query."}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div id="analyzed-scans-table" className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
+              <caption className="sr-only">
+                Analyzed brain MRI scan sessions with predicted tumor class, calibrated confidence, and Grad-CAM anatomical region
+              </caption>
               <thead>
                 <tr className="border-b border-[#DCE4EE] dark:border-[#1C2738] text-xs font-mono text-[#52647A] dark:text-[#899CB5] bg-[#F6F8FB] dark:bg-[#070B12]">
-                  <th className="py-3 px-4 font-medium">Timestamp</th>
-                  <th className="py-3 px-4 font-medium">File / Modality</th>
-                  <th className="py-3 px-4 font-medium">Prediction</th>
-                  <th className="py-3 px-4 font-medium text-right">Confidence</th>
-                  <th className="py-3 px-4 font-medium">Grad-CAM Region</th>
-                  <th className="py-3 px-4 font-medium text-right">Action</th>
+                  <th scope="col" className="py-3 px-4 font-medium">Timestamp</th>
+                  <th scope="col" className="py-3 px-4 font-medium">File / Modality</th>
+                  <th scope="col" className="py-3 px-4 font-medium">Prediction</th>
+                  <th scope="col" className="py-3 px-4 font-medium text-right">Confidence</th>
+                  <th scope="col" className="py-3 px-4 font-medium">Grad-CAM Region</th>
+                  <th scope="col" className="py-3 px-4 font-medium text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF2F7] dark:divide-[#131D2D]">
@@ -209,7 +258,7 @@ export const CaseHistoryView: React.FC<CaseHistoryViewProps> = ({
                       <button
                         type="button"
                         onClick={() => void onLoadScan(s.id)}
-                        className="min-h-[36px] px-3 py-1.5 rounded-md text-xs font-medium text-[#0369A1] dark:text-[#38BDF8] hover:bg-sky-50 dark:hover:bg-sky-950/40 inline-flex items-center gap-1 whitespace-nowrap"
+                        className="min-h-[36px] px-3 py-1.5 rounded-md text-xs font-medium text-[#0369A1] dark:text-[#38BDF8] hover:bg-sky-50 dark:hover:bg-sky-950/40 inline-flex items-center gap-1 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
                       >
                         <span>Reopen</span>
                         <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -232,13 +281,16 @@ export const CaseHistoryView: React.FC<CaseHistoryViewProps> = ({
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
+            <caption className="sr-only">
+              Authentication and role-based access control security audit trail
+            </caption>
             <thead>
               <tr className="border-b border-[#DCE4EE] dark:border-[#1C2738] font-mono text-[#52647A] dark:text-[#899CB5] bg-[#F6F8FB] dark:bg-[#070B12]">
-                <th className="py-2.5 px-4 font-medium">Time</th>
-                <th className="py-2.5 px-4 font-medium">Event</th>
-                <th className="py-2.5 px-4 font-medium">Role</th>
-                <th className="py-2.5 px-4 font-medium text-right">HTTP</th>
-                <th className="py-2.5 px-4 font-medium">Detail</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Time</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Event</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Role</th>
+                <th scope="col" className="py-2.5 px-4 font-medium text-right">HTTP</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Detail</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF2F7] dark:divide-[#131D2D] font-mono">

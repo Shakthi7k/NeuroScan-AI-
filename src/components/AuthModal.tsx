@@ -38,15 +38,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const loginTabRef = useRef<HTMLButtonElement>(null);
+  const registerTabRef = useRef<HTMLButtonElement>(null);
+
+  const handleClose = () => {
+    setError(null);
+    onClose();
+  };
 
   useEffect(() => {
     if (!isOpen) return;
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setError(null);
     closeBtnRef.current?.focus();
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        setError(null);
         onClose();
         return;
       }
@@ -78,6 +85,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      const nextMode =
+        e.key === "Home"
+          ? "login"
+          : e.key === "End"
+            ? "register"
+            : mode === "login"
+              ? "register"
+              : "login";
+      setMode(nextMode);
+      setError(null);
+      (nextMode === "login" ? loginTabRef.current : registerTabRef.current)?.focus();
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,9 +142,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
-      role="dialog"
+    <dialog
+      open
+      className="fixed inset-0 z-50 m-0 h-screen w-screen max-h-none max-w-none flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 border-0"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
@@ -143,7 +167,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             ref={closeBtnRef}
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close sign in dialog"
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#42546B] dark:text-[#9EB0C7] hover:text-[#0B1526] dark:hover:text-white hover:bg-[#EEF2F7] dark:hover:bg-[#131D2D] focus-visible:outline-2 focus-visible:outline-sky-600"
           >
@@ -156,23 +180,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           className="grid grid-cols-2 gap-1 p-1 bg-[#EEF2F7] dark:bg-[#131D2D] rounded-lg"
           role="tablist"
           aria-label="Authentication mode"
-          onKeyDown={(e) => {
-            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-              e.preventDefault();
-              setMode((prev) => (prev === "login" ? "register" : "login"));
-              setError(null);
-            }
-          }}
         >
           <button
+            ref={loginTabRef}
             type="button"
             role="tab"
+            tabIndex={mode === "login" ? 0 : -1}
             aria-selected={mode === "login"}
+            aria-controls="auth-form-panel"
+            onKeyDown={handleTabKeyDown}
             onClick={() => {
               setMode("login");
               setError(null);
             }}
-            className={`min-h-[40px] text-xs font-medium rounded-md transition-colors ${
+            className={`min-h-[40px] text-xs font-medium rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
               mode === "login"
                 ? "bg-white dark:bg-[#0D1420] text-[#0B1526] dark:text-white shadow-xs"
                 : "text-[#42546B] dark:text-[#9EB0C7] hover:text-[#0B1526] dark:hover:text-white"
@@ -181,14 +202,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             Sign In
           </button>
           <button
+            ref={registerTabRef}
             type="button"
             role="tab"
+            tabIndex={mode === "register" ? 0 : -1}
             aria-selected={mode === "register"}
+            aria-controls="auth-form-panel"
+            onKeyDown={handleTabKeyDown}
             onClick={() => {
               setMode("register");
               setError(null);
             }}
-            className={`min-h-[40px] text-xs font-medium rounded-md transition-colors ${
+            className={`min-h-[40px] text-xs font-medium rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
               mode === "register"
                 ? "bg-white dark:bg-[#0D1420] text-[#0B1526] dark:text-white shadow-xs"
                 : "text-[#42546B] dark:text-[#9EB0C7] hover:text-[#0B1526] dark:hover:text-white"
@@ -208,7 +233,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               type="button"
               disabled={submitting}
               onClick={() => handleDemo("doctor")}
-              className="min-h-[40px] px-3 py-2 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60"
+              className="min-h-[40px] px-3 py-2 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
             >
               <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Demo Verified Doctor</span>
@@ -217,7 +242,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               type="button"
               disabled={submitting}
               onClick={() => handleDemo("standard")}
-              className="min-h-[40px] px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#293548] bg-white dark:bg-[#0D1420] hover:bg-[#EEF2F7] dark:hover:bg-[#131D2D] text-[#0B1526] dark:text-[#F1F5FA] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60"
+              className="min-h-[40px] px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#293548] bg-white dark:bg-[#0D1420] hover:bg-[#EEF2F7] dark:hover:bg-[#131D2D] text-[#0B1526] dark:text-[#F1F5FA] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
             >
               <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Demo Standard User (403)</span>
@@ -235,7 +260,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4" aria-describedby={error ? "auth-error-alert" : undefined}>
+        <form id="auth-form-panel" onSubmit={handleSubmit} className="space-y-4" aria-describedby={error ? "auth-error-alert" : undefined}>
           {mode === "register" && (
             <>
               <div>
@@ -337,7 +362,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-700 text-white text-sm font-medium transition-colors disabled:opacity-60"
+            className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-700 text-white text-sm font-medium transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
           >
             {submitting
               ? "Verifying..."
@@ -347,6 +372,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 };

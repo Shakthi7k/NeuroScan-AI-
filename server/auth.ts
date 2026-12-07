@@ -57,8 +57,14 @@ export function issueTokenPair(
     jti: refreshId,
   };
 
-  const accessToken = jwt.sign(accessPayload, getAccessSecret(), { expiresIn: "15m" });
-  const refreshToken = jwt.sign(refreshPayload, getRefreshSecret(), { expiresIn: "7d" });
+  const accessToken = jwt.sign(accessPayload, getAccessSecret(), {
+    expiresIn: "15m",
+    algorithm: "HS256",
+  });
+  const refreshToken = jwt.sign(refreshPayload, getRefreshSecret(), {
+    expiresIn: "7d",
+    algorithm: "HS256",
+  });
 
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   db.prepare(
@@ -70,7 +76,7 @@ export function issueTokenPair(
 
 export function verifyAccessToken(token: string): AuthPayload | null {
   try {
-    const decoded = jwt.verify(token, getAccessSecret()) as AuthPayload;
+    const decoded = jwt.verify(token, getAccessSecret(), { algorithms: ["HS256"] }) as AuthPayload;
     if (decoded.type !== "access") return null;
     return decoded;
   } catch {
@@ -80,7 +86,7 @@ export function verifyAccessToken(token: string): AuthPayload | null {
 
 export function verifyRefreshToken(token: string): AuthPayload | null {
   try {
-    const decoded = jwt.verify(token, getRefreshSecret()) as AuthPayload;
+    const decoded = jwt.verify(token, getRefreshSecret(), { algorithms: ["HS256"] }) as AuthPayload;
     if (decoded.type !== "refresh" || !decoded.jti) return null;
     return decoded;
   } catch {
